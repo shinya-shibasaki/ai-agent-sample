@@ -7,7 +7,8 @@ import json
 
 from .base import AgentTurn, LLMClient, ToolCall
 
-MAX_TOKENS = 8000
+# reasoning系(o3 等)は出力前に推論トークンを消費するため余裕をもたせる
+MAX_TOKENS = 16000
 
 
 class OpenAIClient(LLMClient):
@@ -34,7 +35,9 @@ class OpenAIClient(LLMClient):
         full = [{"role": "system", "content": system}] + messages
         resp = self._client.chat.completions.create(
             model=self._model,
-            max_tokens=MAX_TOKENS,
+            # max_tokens ではなく max_completion_tokens を使う。
+            # o3 等の reasoning モデルは max_tokens を拒否する（gpt-4o でも本パラメータは有効）。
+            max_completion_tokens=MAX_TOKENS,
             tools=self._to_openai_tools(tools),
             tool_choice="auto",
             messages=full,
