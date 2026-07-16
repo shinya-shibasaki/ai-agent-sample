@@ -18,6 +18,10 @@
   → 結果を観察 → …（繰り返す）→ 自分で終了(finish)
 ```
 
+> 設計の背景・意図・実装の判断基準は [`ai-agent-sample-spec-v2.md`](ai-agent-sample-spec-v2.md)
+> （このサンプルの元になった仕様書）にまとまっています。「なぜこう作ったか」を
+> 知りたい場合はそちらを参照してください。
+
 ## セットアップ
 
 ```bash
@@ -108,6 +112,7 @@ trace.py                 # 行動理由/ツール呼び出しの可視化 + trac
 examples/vulnerable_app/ # 動作確認用のわざと脆弱な小さなサンプル
 tests/                   # test_paths / test_tools / test_agent_loop
 output/                  # 生成物（.gitignore）
+ai-agent-sample-spec-v2.md  # このサンプルの元になった仕様書（設計の背景・意図）
 ```
 
 ## 安全・堅牢性の要点
