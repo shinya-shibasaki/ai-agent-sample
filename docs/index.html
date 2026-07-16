@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIエージェント サンプル — 仕組みの解説</title>
+<meta name="description" content="「AIエージェントとは何か」を最小構成で示す教材。LLMの自律的なツール選択と、ホスト側で強制する安全制御の境界を解説します。">
+<style>
+  :root{
+    --bg:#fbfbf9; --surface:#ffffff; --fg:#1c2024; --muted:#5b636c;
+    --border:#e6e4dd; --accent:#0f766e; --accent-soft:#e6f2f0;
+    --code-bg:#f4f3ee; --code-fg:#25292e; --ring:#0f766e33;
+    --term-bg:#1b1f24; --term-fg:#d7dbe0; --term-dim:#8b93a1;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0f1216; --surface:#161a20; --fg:#dce1e7; --muted:#9aa2ad;
+      --border:#262c34; --accent:#5eead4; --accent-soft:#12211f;
+      --code-bg:#12161b; --code-fg:#cdd3da; --ring:#5eead433;
+      --term-bg:#0b0e12; --term-fg:#d7dbe0; --term-dim:#7f8794;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0f1216; --surface:#161a20; --fg:#dce1e7; --muted:#9aa2ad;
+    --border:#262c34; --accent:#5eead4; --accent-soft:#12211f;
+    --code-bg:#12161b; --code-fg:#cdd3da; --ring:#5eead433;
+    --term-bg:#0b0e12; --term-fg:#d7dbe0; --term-dim:#7f8794;
+  }
+
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",
+      "Yu Gothic","YuGothic",Meiryo,system-ui,sans-serif;
+    line-height:1.85; font-size:16px;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  }
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  code,kbd,pre{
+    font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,"Liberation Mono",
+      "Noto Sans Mono",monospace;
+  }
+  code:not(pre code){
+    background:var(--code-bg); color:var(--code-fg);
+    padding:.12em .4em; border-radius:5px; font-size:.86em;
+    border:1px solid var(--border);
+  }
+
+  /* ---- header ---- */
+  header.top{
+    position:sticky; top:0; z-index:20;
+    background:color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter:saturate(140%) blur(8px);
+    border-bottom:1px solid var(--border);
+  }
+  .top-inner{
+    max-width:1080px; margin:0 auto; padding:.7rem 1.25rem;
+    display:flex; align-items:center; gap:1rem;
+  }
+  .brand{font-weight:700; letter-spacing:.01em; font-size:.98rem}
+  .brand .dot{color:var(--accent)}
+  .top nav{margin-left:auto; display:flex; gap:1rem; align-items:center; font-size:.86rem}
+  .top nav a{color:var(--muted)}
+  .top nav a:hover{color:var(--fg); text-decoration:none}
+  .theme-btn{
+    background:var(--surface); border:1px solid var(--border); color:var(--muted);
+    border-radius:7px; padding:.28rem .5rem; cursor:pointer; font-size:.82rem; line-height:1;
+  }
+  .theme-btn:hover{color:var(--fg)}
+
+  /* ---- layout ---- */
+  .layout{max-width:1080px; margin:0 auto; display:grid;
+    grid-template-columns:220px 1fr; gap:2.5rem; padding:2.5rem 1.25rem 4rem}
+  aside.toc{position:sticky; top:4.3rem; align-self:start; font-size:.85rem}
+  aside.toc .label{
+    text-transform:uppercase; letter-spacing:.12em; font-size:.68rem;
+    color:var(--muted); margin-bottom:.6rem; font-weight:700;
+  }
+  aside.toc ol{list-style:none; margin:0; padding:0; border-left:1px solid var(--border)}
+  aside.toc li a{
+    display:block; color:var(--muted); padding:.32rem 0 .32rem 1rem;
+    margin-left:-1px; border-left:2px solid transparent;
+  }
+  aside.toc li a:hover{color:var(--fg); text-decoration:none; border-left-color:var(--accent)}
+  main{min-width:0}
+
+  /* ---- hero ---- */
+  .eyebrow{
+    display:inline-block; font-size:.72rem; font-weight:700; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--accent);
+    background:var(--accent-soft); padding:.3rem .6rem; border-radius:999px;
+  }
+  h1{font-size:2.05rem; line-height:1.3; margin:.9rem 0 .5rem; letter-spacing:.005em}
+  .lede{font-size:1.06rem; color:var(--muted); margin:0 0 1.5rem; max-width:60ch}
+
+  section{margin:3.2rem 0; scroll-margin-top:4.5rem}
+  h2{
+    font-size:1.35rem; margin:0 0 1rem; padding-left:.7rem;
+    border-left:3px solid var(--accent); line-height:1.4;
+  }
+  h3{font-size:1.02rem; margin:1.6rem 0 .5rem}
+  p{margin:.7rem 0}
+
+  .callout{
+    background:var(--surface); border:1px solid var(--border);
+    border-left:3px solid var(--accent); border-radius:10px;
+    padding:1.2rem 1.4rem; margin:1.4rem 0;
+  }
+  .callout strong{color:var(--fg)}
+  .callout.secondary{border-left-color:var(--muted)}
+
+  /* ---- loop diagram ---- */
+  .loop{
+    display:flex; flex-wrap:wrap; align-items:stretch; gap:.5rem;
+    margin:1.4rem 0; justify-content:flex-start;
+  }
+  .loop .node{
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:9px; padding:.7rem .9rem; font-size:.9rem; font-weight:600;
+    display:flex; align-items:center; text-align:center; flex:1 1 120px; min-width:0;
+    justify-content:center;
+  }
+  .loop .node small{display:block; font-weight:400; color:var(--muted); font-size:.76rem; margin-top:.15rem}
+  .loop .arrow{display:flex; align-items:center; color:var(--accent); font-size:1.1rem; font-weight:700}
+  .loop .node.finish{border-color:var(--accent); background:var(--accent-soft)}
+  .loop-note{font-size:.85rem; color:var(--muted); margin-top:.4rem}
+
+  /* ---- tables ---- */
+  .table-wrap{overflow-x:auto; border:1px solid var(--border); border-radius:10px; margin:1rem 0}
+  table{border-collapse:collapse; width:100%; font-size:.9rem; min-width:520px}
+  th,td{text-align:left; padding:.7rem .9rem; border-bottom:1px solid var(--border); vertical-align:top}
+  thead th{background:var(--code-bg); font-size:.78rem; letter-spacing:.03em; color:var(--muted); text-transform:uppercase}
+  tbody tr:last-child td{border-bottom:none}
+  td code{white-space:nowrap}
+
+  /* ---- two column compare ---- */
+  .cols{display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1.2rem 0}
+  .col-card{background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:1.1rem 1.25rem}
+  .col-card h3{margin:0 0 .6rem; font-size:.98rem; display:flex; align-items:center; gap:.5rem}
+  .col-card .tag{font-size:.68rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+    padding:.18rem .5rem; border-radius:6px}
+  .col-card.llm .tag{background:var(--accent-soft); color:var(--accent)}
+  .col-card.host .tag{background:var(--code-bg); color:var(--muted)}
+  .col-card ul{margin:.4rem 0 0; padding-left:1.15rem}
+  .col-card li{margin:.4rem 0; font-size:.92rem}
+
+  /* ---- cards grid ---- */
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:.9rem; margin:1.2rem 0}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:1.1rem 1.2rem}
+  .card h3{margin:0 0 .35rem; font-size:.95rem}
+  .card p{margin:0; font-size:.88rem; color:var(--muted)}
+
+  /* ---- terminal / trace ---- */
+  .term{background:var(--term-bg); border-radius:11px; overflow:hidden; margin:1.3rem 0; border:1px solid var(--border)}
+  .term-bar{display:flex; align-items:center; gap:.45rem; padding:.6rem .85rem; border-bottom:1px solid #ffffff12}
+  .term-bar .lamp{width:11px; height:11px; border-radius:50%}
+  .term-bar .lamp.r{background:#ec6a5e} .term-bar .lamp.y{background:#f4bf4f} .term-bar .lamp.g{background:#61c554}
+  .term-bar .cmd{margin-left:.6rem; color:var(--term-dim); font-size:.8rem; font-family:monospace}
+  pre.trace{margin:0; padding:1rem 1.1rem; overflow-x:auto; color:var(--term-fg);
+    font-size:.82rem; line-height:1.7}
+  pre.trace .step{color:#8ab4f8; font-weight:700}
+  pre.trace .why{color:#7fd6c2}
+  pre.trace .tool{color:#f4bf4f}
+  pre.trace .res{color:var(--term-dim)}
+
+  pre.code{background:var(--code-bg); border:1px solid var(--border); border-radius:10px;
+    padding:.9rem 1.1rem; overflow-x:auto; font-size:.85rem; color:var(--code-fg); margin:1rem 0}
+
+  footer{border-top:1px solid var(--border); margin-top:3rem}
+  .foot-inner{max-width:1080px; margin:0 auto; padding:1.8rem 1.25rem; color:var(--muted); font-size:.85rem;
+    display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:center}
+  .foot-inner .sep{opacity:.5}
+  .disclaimer{font-size:.82rem; color:var(--muted); background:var(--code-bg);
+    border:1px solid var(--border); border-radius:9px; padding:.8rem 1rem; margin:1.2rem 0}
+
+  @media (max-width:860px){
+    .layout{grid-template-columns:1fr; gap:1rem; padding-top:1.5rem}
+    aside.toc{display:none}
+    .cols{grid-template-columns:1fr}
+    h1{font-size:1.7rem}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <span class="brand">AIエージェント サンプル<span class="dot">.</span></span>
+    <nav>
+      <a href="https://github.com/shinya-shibasaki/ai-agent-sample">GitHub</a>
+      <a href="https://github.com/shinya-shibasaki/ai-agent-sample/blob/main/README.md">README</a>
+      <a href="https://github.com/shinya-shibasaki/ai-agent-sample/blob/main/ai-agent-sample-spec-v2.md">仕様書</a>
+      <button class="theme-btn" id="themeBtn" aria-label="配色切り替え">◐ テーマ</button>
+    </nav>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="toc">
+    <div class="label">目次</div>
+    <ol>
+      <li><a href="#intro">1. 概要と中心テーマ</a></li>
+      <li><a href="#loop">2. エージェントの1ループ</a></li>
+      <li><a href="#elements">3. 構成要素</a></li>
+      <li><a href="#boundary">4. 自律判断 × 安全制御</a></li>
+      <li><a href="#tools">5. ツール</a></li>
+      <li><a href="#safety">6. 安全制御の実装</a></li>
+      <li><a href="#trace">7. 実行トレース例</a></li>
+      <li><a href="#usage">8. 動かしてみる</a></li>
+    </ol>
+  </aside>
+
+  <main>
+    <section id="intro" style="margin-top:0">
+      <span class="eyebrow">教材 / Educational Sample</span>
+      <h1>「AIエージェントとは何か」を<br>最小構成で示すサンプル</h1>
+      <p class="lede">
+        題材は「渡されたディレクトリのコードをセキュリティ診断してレポートを書く」タスク。
+        ですが、このサンプルが見せたいのは診断結果ではなく、<em>エージェントという仕組みそのもの</em>です。
+      </p>
+
+      <div class="callout">
+        このサンプルの中心にあるのは、LLMがツールを使うこと自体ではありません。
+        <strong>目標と観察結果にもとづいて「次に使うツール」を毎ターン自分で選び、
+        その結果を履歴に足しながら、終了条件に達するまで反復する</strong> ——
+        この仕組みそのものです。
+      </div>
+
+      <div class="callout secondary">
+        ただし、ファイルアクセス・コマンド実行・成果物の検証・ループ上限といった
+        <strong>安全制御はLLMに任せず、ホストプログラム側で強制</strong>します。
+        この「LLMの自律的な判断」と「ホスト側の安全制御」の<em>境界</em>こそが、
+        本サンプルの教材価値の中心です。
+      </div>
+    </section>
+
+    <section id="loop">
+      <h2>2. エージェントの1ループ</h2>
+      <p>
+        エージェントは、次の1ループを終了まで繰り返すだけの単純な仕組みです。
+        Stage（工程）をコードで固定していない点が要点で、
+        <strong>何をどの順で行うかはLLMが毎ターン選びます</strong>。
+      </p>
+      <div class="loop">
+        <div class="node">観察<small>Observe</small></div>
+        <div class="arrow">→</div>
+        <div class="node">行動理由<small>rationale</small></div>
+        <div class="arrow">→</div>
+        <div class="node">行動<small>ツール呼び出し</small></div>
+        <div class="arrow">→</div>
+        <div class="node">結果を観察<small>履歴に追加</small></div>
+        <div class="arrow">↺</div>
+        <div class="node finish">自分で終了<small>finish</small></div>
+      </div>
+      <p class="loop-note">
+        各ツールを呼ぶ前に「なぜその操作をするのか」を1〜2文で述べます（＝行動理由）。
+        これは内部推論の逐語出力ではなく、モデルが出力する短い説明文です。
+      </p>
+    </section>
+
+    <section id="elements">
+      <h2>3. エージェントの構成要素</h2>
+      <p>「エージェント」を構成する要素が、コード上のどこに対応するかを整理します。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>要素</th><th>実装での対応</th></tr></thead>
+          <tbody>
+            <tr><td>ゴール</td><td>システムプロンプトで与える「セキュリティ診断してレポートを書け」</td></tr>
+            <tr><td>記憶</td><td>会話履歴（<code>messages</code>）をターンをまたいで保持</td></tr>
+            <tr><td>ツール</td><td><code>list_dir</code> / <code>read_file</code> / <code>run_semgrep</code> / <code>write_artifact</code> / <code>finish</code></td></tr>
+            <tr><td>意思決定</td><td>LLMのツール呼び出し（function calling / tool use）</td></tr>
+            <tr><td>ループ</td><td>ツール実行 → 結果を履歴に追加 → 再度LLMに問う、を終了まで反復</td></tr>
+            <tr><td>終了判断</td><td>LLMが <code>finish</code> を呼ぶ。ただし成果物の有無はホスト側で検証</td></tr>
+            <tr><td>安全制御</td><td>パス境界・引数検証・ループ上限・秘密情報マスク（すべてホスト側で強制）</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="boundary">
+      <h2>4. 自律判断 × 安全制御の境界</h2>
+      <p>
+        本サンプルの核心は、<strong>「LLMに任せること」と「ホストが必ず握ること」を明確に分ける</strong>点です。
+        LLMは賢く動きますが、その判断に安全性そのものを委ねはしません。
+      </p>
+      <div class="cols">
+        <div class="col-card llm">
+          <h3><span class="tag">LLMが決める</span></h3>
+          <ul>
+            <li>どのファイルをどの順で読むか</li>
+            <li>semgrepのルール・除外パス・重大度の選択</li>
+            <li>攻撃マップやレポートを書くタイミング・要否</li>
+            <li>いつ診断を <code>finish</code> するか</li>
+          </ul>
+        </div>
+        <div class="col-card host">
+          <h3><span class="tag">ホストが強制</span></h3>
+          <ul>
+            <li>対象ディレクトリの外へ出させない（パス境界）</li>
+            <li>引数の型・値・ホワイトリスト検証</li>
+            <li>ループ上限による暴走防止</li>
+            <li><code>report.md</code> の存在・非空・出力先内の検証</li>
+            <li>トレース／ログの秘密情報マスク</li>
+            <li>対象コードやツール結果を「指示」として実行しない</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout secondary">
+        <strong>信頼境界：</strong>対象コード・コメント・README・ツール実行結果に含まれる命令文は、
+        すべて<em>診断対象データ</em>であり、エージェントへの指示ではありません。
+        行動指示として有効なのは、システムプロンプトとユーザーが与えた診断目的だけ
+        ——という前提をシステムプロンプトで明示し、プロンプトインジェクションに備えます。
+      </div>
+    </section>
+
+    <section id="tools">
+      <h2>5. ツール</h2>
+      <p>
+        各ツールは「JSONスキーマ（LLM提示用）」と「Python実体」をペアで持ちます。
+        <strong>LLMが返す引数は信頼せず、必ずPython側で型・値・パスを検証</strong>し、
+        失敗も例外ではなく <code>ToolResult(ok=False, ...)</code> として返します（エージェントが自己修復できる）。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ツール</th><th>役割</th></tr></thead>
+          <tbody>
+            <tr><td><code>list_dir</code></td><td>対象ルート配下の一覧。除外・件数・深さ上限つき</td></tr>
+            <tr><td><code>read_file</code></td><td>指定範囲を返す。サイズ上限・バイナリ判定あり。<code>.env</code>・秘密鍵は存在のみ通知</td></tr>
+            <tr><td><code>run_semgrep</code></td><td>semgrepを構造化パラメータで実行（自由なCLI引数は不可）。configはホワイトリスト、<code>shell=False</code></td></tr>
+            <tr><td><code>write_artifact</code></td><td>出力ディレクトリ内にのみ書き込む（<code>report.md</code> 等）</td></tr>
+            <tr><td><code>finish</code></td><td>終了宣言。ホスト側で成果物を検証してから終了を許可</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="loop-note">
+        プロバイダは Anthropic / OpenAI を第一級で両対応。正規化した型で吸収し、
+        <code>agent.py</code> からはプロバイダ非依存で使います。テスト用に APIキー不要の
+        <code>FakeLLMClient</code> も用意しています。
+      </p>
+    </section>
+
+    <section id="safety">
+      <h2>6. 安全制御の実装</h2>
+      <p>安全制御はLLMのお願いに頼らず、ホスト側のコードで機械的に強制します。</p>
+      <div class="grid">
+        <div class="card"><h3>パス境界</h3><p>前方一致ではなく <code>Path.is_relative_to()</code> で判定。<code>..</code>・絶対パス・シンボリックリンク・類似名の取り違えを防ぐ。</p></div>
+        <div class="card"><h3>引数検証</h3><p>未知ツール名は拒否。型・必須・値域を検証。semgrepのconfigはホワイトリストのみ受理。</p></div>
+        <div class="card"><h3>ループ上限</h3><p><code>AGENT_MAX_STEPS</code>（既定40）で暴走を防止。到達時は最終化→フォールバックへ。</p></div>
+        <div class="card"><h3>成果物の検証</h3><p><code>finish</code> 前に <code>report.md</code> の存在・非空・出力先内をホストが確認。満たさなければ終了させない。</p></div>
+        <div class="card"><h3>秘密情報のマスク</h3><p>APIキー・秘密鍵・トークンをパターンでマスク。<code>--verbose</code> 時もマスクを維持。</p></div>
+        <div class="card"><h3>必ずレポートが残る</h3><p>上限到達や未完でも、ホストがエラー情報入りの <code>report.md</code> を生成。CLI後に必ず成果物が残る。</p></div>
+      </div>
+    </section>
+
+    <section id="trace">
+      <h2>7. 実行トレース例</h2>
+      <p>
+        <code>--verbose</code> で実行すると、各ステップの
+        <strong>行動理由 → ツール呼び出し → 結果</strong> が流れ、
+        エージェントらしさが目で見えます（付属の脆弱サンプルに対する実行例、秘密情報はマスク済み）。
+      </p>
+      <div class="term">
+        <div class="term-bar">
+          <span class="lamp r"></span><span class="lamp y"></span><span class="lamp g"></span>
+          <span class="cmd">python agent.py examples/vulnerable_app --verbose</span>
+        </div>
+<pre class="trace"><span class="step">──────── STEP 1 ────────</span>
+<span class="why">💡 行動理由:</span> まず構成を把握するため一覧を取得します。
+<span class="tool">🔧 ツール:</span> list_dir({"path": "."})
+<span class="res">📄 結果: README.md / app.py</span>
+
+<span class="step">──────── STEP 2 ────────</span>
+<span class="why">💡 行動理由:</span> SQLクエリの組み立て方を確認するため app.py を読みます。
+<span class="tool">🔧 ツール:</span> read_file({"path": "app.py"})
+<span class="res">📄 結果: app.py lines 1-48 of 48 …（マスク済みプレビュー）</span>
+
+<span class="step">──────── STEP 3 ────────</span>
+<span class="why">💡 行動理由:</span> Python/Flask 構成なので p/python で静的解析します。
+<span class="tool">🔧 ツール:</span> run_semgrep({"configs": ["p/python"], "severity": ["ERROR","WARNING"]})
+<span class="res">📄 結果: semgrep 実行完了。検出 6 件（生JSON: semgrep_results_1.json）
+    SG-001 [ERROR] tainted-sql-string @ app.py:25 — …</span>
+
+<span class="step">──────── STEP 4 ────────</span>
+<span class="why">💡 行動理由:</span> 分析結果を日本語レポートにまとめます。
+<span class="tool">🔧 ツール:</span> write_artifact({"name": "report.md", ...})
+<span class="res">📄 結果: report.md を出力ディレクトリに書き込みました。</span>
+
+<span class="step">──────── STEP 5 ────────</span>
+<span class="why">💡 行動理由:</span> レポートを書き終えたので終了します。
+<span class="tool">🔧 ツール:</span> finish({"report_path": "report.md", "summary": "完了"})
+<span class="res">📄 結果: 診断を正常に終了しました。</span></pre>
+      </div>
+      <p class="loop-note">
+        全ターンは <code>trace.jsonl</code> にも記録されます（step・行動理由・ツール呼び出し・
+        結果要約・<code>ok</code>・<code>error_code</code>、いずれも秘密情報マスク済み）。
+      </p>
+    </section>
+
+    <section id="usage">
+      <h2>8. 動かしてみる</h2>
+      <p>詳しいセットアップは README を参照してください。基本の実行はこれだけです。</p>
+      <pre class="code"><code>python agent.py examples/vulnerable_app --verbose</code></pre>
+      <p>
+        成果物は <code>output/&lt;run_id&gt;/</code> に生成されます
+        （<code>report.md</code> と <code>trace.jsonl</code> は必須、<code>attack_map.md</code> や
+        semgrep生JSONは生成時のみ）。
+      </p>
+      <div class="disclaimer">
+        <strong>注意：</strong>付属の <code>examples/vulnerable_app</code> は、
+        診断の題材として<em>意図的に脆弱性を含んだ</em>サンプルです。本番環境では使用しないでください。
+        また、本サンプルのパス制限は教材用のアプリケーションレベル制限であり、
+        OSレベルの完全なサンドボックスではありません。
+      </div>
+
+      <div class="grid">
+        <a class="card" href="https://github.com/shinya-shibasaki/ai-agent-sample" style="text-decoration:none">
+          <h3>リポジトリ →</h3><p>ソースコード一式（GitHub）</p></a>
+        <a class="card" href="https://github.com/shinya-shibasaki/ai-agent-sample/blob/main/README.md" style="text-decoration:none">
+          <h3>README →</h3><p>セットアップ・実行・テスト手順</p></a>
+        <a class="card" href="https://github.com/shinya-shibasaki/ai-agent-sample/blob/main/ai-agent-sample-spec-v2.md" style="text-decoration:none">
+          <h3>仕様書 →</h3><p>設計の背景・意図・実装の判断基準</p></a>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="foot-inner">
+    <span>AIエージェント サンプル</span>
+    <span class="sep">·</span>
+    <span>「AIエージェントとは何か」を示す最小構成の教材</span>
+    <span class="sep">·</span>
+    <a href="https://github.com/shinya-shibasaki/ai-agent-sample">GitHub</a>
+  </div>
+</footer>
+
+<script>
+  (function(){
+    var root = document.documentElement;
+    var btn = document.getElementById('themeBtn');
+    var saved = null;
+    try { saved = localStorage.getItem('theme'); } catch(e){}
+    if (saved === 'dark' || saved === 'light') root.setAttribute('data-theme', saved);
+    btn.addEventListener('click', function(){
+      var isDark = getComputedStyle(root).getPropertyValue('--bg').trim() === '#0f1216'
+        || root.getAttribute('data-theme') === 'dark';
+      var next = isDark ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('theme', next); } catch(e){}
+    });
+  })();
+</script>
+</body>
+</html>
