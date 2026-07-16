@@ -7,24 +7,24 @@
 <meta name="description" content="AIエージェントとは何かを、最小構成のサンプルコードで説明します。LLMが自分で次のツールを選んで動き、危ない操作はプログラム側でチェックする仕組みを紹介します。">
 <style>
   :root{
-    --bg:#fbfbf9; --surface:#ffffff; --fg:#1c2024; --muted:#5b636c;
-    --border:#e6e4dd; --accent:#0f766e; --accent-soft:#e6f2f0;
-    --code-bg:#f4f3ee; --code-fg:#25292e; --ring:#0f766e33;
-    --term-bg:#1b1f24; --term-fg:#d7dbe0; --term-dim:#8b93a1;
+    --bg:#fcfcfa; --surface:#ffffff; --fg:#17191c; --muted:#616974; --faint:#9299a3;
+    --border:#e9e7e0; --border-strong:#ddd9cf; --accent:#0d6c63; --accent-soft:#e8f1ef;
+    --code-bg:#f5f4ef; --code-fg:#24282d;
+    --term-bg:#181b20; --term-fg:#d9dde3; --term-dim:#868e9b;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
-      --bg:#0f1216; --surface:#161a20; --fg:#dce1e7; --muted:#9aa2ad;
-      --border:#262c34; --accent:#5eead4; --accent-soft:#12211f;
-      --code-bg:#12161b; --code-fg:#cdd3da; --ring:#5eead433;
-      --term-bg:#0b0e12; --term-fg:#d7dbe0; --term-dim:#7f8794;
+      --bg:#0e1013; --surface:#15181d; --fg:#dde2e8; --muted:#97a0ab; --faint:#6b7480;
+      --border:#23282f; --border-strong:#2d333b; --accent:#4fd6c4; --accent-soft:#102020;
+      --code-bg:#11151a; --code-fg:#ccd2da;
+      --term-bg:#0a0d11; --term-fg:#d9dde3; --term-dim:#7c8593;
     }
   }
   :root[data-theme="dark"]{
-    --bg:#0f1216; --surface:#161a20; --fg:#dce1e7; --muted:#9aa2ad;
-    --border:#262c34; --accent:#5eead4; --accent-soft:#12211f;
-    --code-bg:#12161b; --code-fg:#cdd3da; --ring:#5eead433;
-    --term-bg:#0b0e12; --term-fg:#d7dbe0; --term-dim:#7f8794;
+    --bg:#0e1013; --surface:#15181d; --fg:#dde2e8; --muted:#97a0ab; --faint:#6b7480;
+    --border:#23282f; --border-strong:#2d333b; --accent:#4fd6c4; --accent-soft:#102020;
+    --code-bg:#11151a; --code-fg:#ccd2da;
+    --term-bg:#0a0d11; --term-fg:#d9dde3; --term-dim:#7c8593;
   }
 
   *{box-sizing:border-box}
@@ -33,152 +33,160 @@
     margin:0; background:var(--bg); color:var(--fg);
     font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",
       "Yu Gothic","YuGothic",Meiryo,system-ui,sans-serif;
-    line-height:1.85; font-size:16px;
+    line-height:1.82; font-size:16px; font-feature-settings:"palt" 1;
     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
   }
-  a{color:var(--accent); text-decoration:none}
-  a:hover{text-decoration:underline}
+  a{color:var(--accent); text-decoration:none; text-underline-offset:.18em}
+  a:hover{text-decoration:underline; text-decoration-thickness:1px}
   code,kbd,pre{
     font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,"Liberation Mono",
       "Noto Sans Mono",monospace;
   }
   code:not(pre code){
     background:var(--code-bg); color:var(--code-fg);
-    padding:.12em .4em; border-radius:5px; font-size:.86em;
+    padding:.1em .38em; border-radius:5px; font-size:.85em;
     border:1px solid var(--border);
   }
+  ::selection{background:var(--accent-soft)}
 
   /* ---- header ---- */
   header.top{
     position:sticky; top:0; z-index:20;
-    background:color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter:saturate(140%) blur(8px);
+    background:color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter:saturate(150%) blur(10px);
     border-bottom:1px solid var(--border);
   }
   .top-inner{
-    max-width:1080px; margin:0 auto; padding:.7rem 1.25rem;
+    max-width:1100px; margin:0 auto; padding:.62rem 1.5rem;
     display:flex; align-items:center; gap:1rem;
   }
-  .brand{font-weight:700; letter-spacing:.01em; font-size:.98rem}
+  .brand{font-weight:700; letter-spacing:.01em; font-size:.95rem}
   .brand .dot{color:var(--accent)}
-  .top nav{margin-left:auto; display:flex; gap:1rem; align-items:center; font-size:.86rem}
+  .top nav{margin-left:auto; display:flex; gap:1.15rem; align-items:center; font-size:.85rem}
   .top nav a{color:var(--muted)}
   .top nav a:hover{color:var(--fg); text-decoration:none}
   .theme-btn{
-    background:var(--surface); border:1px solid var(--border); color:var(--muted);
-    border-radius:7px; padding:.28rem .5rem; cursor:pointer; font-size:.82rem; line-height:1;
+    background:transparent; border:1px solid var(--border-strong); color:var(--muted);
+    border-radius:7px; padding:.3rem .55rem; cursor:pointer; font-size:.8rem; line-height:1;
+    transition:color .15s, border-color .15s;
   }
-  .theme-btn:hover{color:var(--fg)}
+  .theme-btn:hover{color:var(--fg); border-color:var(--muted)}
 
   /* ---- layout ---- */
-  .layout{max-width:1080px; margin:0 auto; display:grid;
-    grid-template-columns:220px 1fr; gap:2.5rem; padding:2.5rem 1.25rem 4rem}
-  aside.toc{position:sticky; top:4.3rem; align-self:start; font-size:.85rem}
+  .layout{max-width:1100px; margin:0 auto; display:grid;
+    grid-template-columns:210px 1fr; gap:3.5rem; padding:3rem 1.5rem 5rem}
+  aside.toc{position:sticky; top:4.4rem; align-self:start; font-size:.84rem}
   aside.toc .label{
-    text-transform:uppercase; letter-spacing:.12em; font-size:.68rem;
-    color:var(--muted); margin-bottom:.6rem; font-weight:700;
+    text-transform:uppercase; letter-spacing:.14em; font-size:.66rem;
+    color:var(--faint); margin-bottom:.7rem; font-weight:700;
   }
   aside.toc ol{list-style:none; margin:0; padding:0; border-left:1px solid var(--border)}
   aside.toc li a{
-    display:block; color:var(--muted); padding:.32rem 0 .32rem 1rem;
+    display:block; color:var(--muted); padding:.3rem 0 .3rem 1rem;
     margin-left:-1px; border-left:2px solid transparent;
+    transition:color .15s, border-color .15s;
   }
-  aside.toc li a:hover{color:var(--fg); text-decoration:none; border-left-color:var(--accent)}
-  main{min-width:0}
+  aside.toc li a:hover{color:var(--fg); text-decoration:none}
+  aside.toc li a.active{color:var(--accent); border-left-color:var(--accent); font-weight:600}
+  main{min-width:0; max-width:none}
 
   /* ---- hero ---- */
   .eyebrow{
-    display:inline-block; font-size:.75rem; font-weight:600; letter-spacing:.02em;
-    color:var(--muted); font-family:monospace;
+    display:inline-block; font-size:.76rem; font-weight:500; letter-spacing:.02em;
+    color:var(--faint); font-family:monospace;
   }
-  h1{font-size:2.05rem; line-height:1.3; margin:.7rem 0 .5rem; letter-spacing:.005em}
-  .lede{font-size:1.06rem; color:var(--muted); margin:0 0 1.5rem; max-width:62ch}
+  h1{
+    font-size:clamp(1.95rem, 1.3rem + 2.2vw, 2.5rem); line-height:1.24;
+    margin:.6rem 0 .6rem; letter-spacing:-.01em; font-weight:800; text-wrap:balance;
+  }
+  .lede{font-size:1.09rem; color:var(--muted); margin:0 0 1.6rem; max-width:40em; line-height:1.75; text-wrap:pretty}
+  main p{max-width:42em; text-wrap:pretty}
 
-  section{margin:3.2rem 0; scroll-margin-top:4.5rem}
+  section{margin:4rem 0; scroll-margin-top:4.8rem}
+  .kicker{font-family:monospace; font-size:.72rem; letter-spacing:.14em; color:var(--accent); font-weight:600}
   h2{
-    font-size:1.35rem; margin:0 0 1rem; padding-left:.7rem;
-    border-left:3px solid var(--accent); line-height:1.4;
+    font-size:1.42rem; margin:.3rem 0 1rem; line-height:1.35; letter-spacing:-.005em;
+    font-weight:700; text-wrap:balance;
   }
-  h3{font-size:1.02rem; margin:1.6rem 0 .5rem}
+  h3{font-size:1.0rem; margin:1.6rem 0 .5rem}
   p{margin:.7rem 0}
 
   .callout{
     background:var(--surface); border:1px solid var(--border);
-    border-left:3px solid var(--accent); border-radius:10px;
-    padding:1.2rem 1.4rem; margin:1.4rem 0;
+    border-left:3px solid var(--accent); border-radius:0 12px 12px 0;
+    padding:1.15rem 1.4rem; margin:1.5rem 0; max-width:44em; line-height:1.78;
   }
-  .callout strong{color:var(--fg)}
-  .callout.secondary{border-left-color:var(--muted)}
+  .callout strong{color:var(--fg); font-weight:700}
+  .callout.secondary{border-left-color:var(--border-strong)}
 
   /* ---- loop diagram ---- */
-  .loop{
-    display:flex; flex-wrap:wrap; align-items:stretch; gap:.5rem;
-    margin:1.4rem 0; justify-content:flex-start;
-  }
+  .loop{display:flex; flex-wrap:wrap; align-items:stretch; gap:.45rem; margin:1.6rem 0}
   .loop .node{
-    background:var(--surface); border:1px solid var(--border);
-    border-radius:9px; padding:.7rem .9rem; font-size:.9rem; font-weight:600;
-    display:flex; align-items:center; text-align:center; flex:1 1 120px; min-width:0;
-    justify-content:center;
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:.7rem .85rem; font-size:.88rem; font-weight:600; min-height:62px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; flex:1 1 110px; min-width:0;
   }
-  .loop .node small{display:block; font-weight:400; color:var(--muted); font-size:.76rem; margin-top:.15rem}
-  .loop .arrow{display:flex; align-items:center; color:var(--accent); font-size:1.1rem; font-weight:700}
-  .loop .node.finish{border-color:var(--accent); background:var(--accent-soft)}
-  .loop-note{font-size:.85rem; color:var(--muted); margin-top:.4rem}
+  .loop .node small{font-weight:400; color:var(--muted); font-size:.74rem; margin-top:.2rem}
+  .loop .arrow{display:flex; align-items:center; color:var(--faint); font-size:1rem}
+  .loop .node.finish{border-color:var(--accent); background:var(--accent-soft); color:var(--fg)}
+  .loop-note{font-size:.85rem; color:var(--muted); margin-top:.5rem; max-width:44em}
 
   /* ---- tables ---- */
-  .table-wrap{overflow-x:auto; border:1px solid var(--border); border-radius:10px; margin:1rem 0}
+  .table-wrap{overflow-x:auto; border:1px solid var(--border); border-radius:12px; margin:1.1rem 0}
   table{border-collapse:collapse; width:100%; font-size:.9rem; min-width:520px}
-  th,td{text-align:left; padding:.7rem .9rem; border-bottom:1px solid var(--border); vertical-align:top}
-  thead th{background:var(--code-bg); font-size:.78rem; letter-spacing:.03em; color:var(--muted); text-transform:uppercase}
+  th,td{text-align:left; padding:.72rem 1rem; border-bottom:1px solid var(--border); vertical-align:top}
+  thead th{background:var(--code-bg); font-size:.72rem; letter-spacing:.06em; color:var(--faint); text-transform:uppercase; font-weight:700}
   tbody tr:last-child td{border-bottom:none}
+  tbody td:first-child{white-space:nowrap; width:1%}
   td code{white-space:nowrap}
 
   /* ---- two column compare ---- */
-  .cols{display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1.2rem 0}
-  .col-card{background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:1.1rem 1.25rem}
-  .col-card h3{margin:0 0 .6rem; font-size:.98rem; display:flex; align-items:center; gap:.5rem}
-  .col-card .tag{font-size:.68rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
-    padding:.18rem .5rem; border-radius:6px}
+  .cols{display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1.3rem 0}
+  .col-card{background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:1.15rem 1.3rem}
+  .col-card h3{margin:0 0 .7rem; font-size:.95rem}
+  .col-card .tag{font-size:.66rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    padding:.24rem .55rem; border-radius:999px}
   .col-card.llm .tag{background:var(--accent-soft); color:var(--accent)}
   .col-card.host .tag{background:var(--code-bg); color:var(--muted)}
-  .col-card ul{margin:.4rem 0 0; padding-left:1.15rem}
-  .col-card li{margin:.4rem 0; font-size:.92rem}
+  .col-card ul{margin:.5rem 0 0; padding-left:1.1rem}
+  .col-card li{margin:.42rem 0; font-size:.91rem; padding-left:.15rem}
+  .col-card li::marker{color:var(--faint)}
 
   /* ---- cards grid ---- */
-  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:.9rem; margin:1.2rem 0}
-  .card{background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:1.1rem 1.2rem}
-  .card h3{margin:0 0 .35rem; font-size:.95rem}
-  .card p{margin:0; font-size:.88rem; color:var(--muted)}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:.85rem; margin:1.3rem 0}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:1.1rem 1.2rem}
+  a.card{transition:border-color .15s, transform .15s}
+  a.card:hover{border-color:var(--accent); transform:translateY(-2px); text-decoration:none}
+  .card h3{margin:0 0 .35rem; font-size:.94rem}
+  .card p{margin:0; font-size:.87rem; color:var(--muted); max-width:none}
 
   /* ---- terminal / trace ---- */
-  .term{background:var(--term-bg); border-radius:11px; overflow:hidden; margin:1.3rem 0; border:1px solid var(--border)}
-  .term-bar{display:flex; align-items:center; gap:.45rem; padding:.6rem .85rem; border-bottom:1px solid #ffffff12}
+  .term{background:var(--term-bg); border-radius:13px; overflow:hidden; margin:1.4rem 0; border:1px solid var(--border-strong)}
+  .term-bar{display:flex; align-items:center; gap:.45rem; padding:.62rem .9rem; border-bottom:1px solid #ffffff10}
   .term-bar .lamp{width:11px; height:11px; border-radius:50%}
   .term-bar .lamp.r{background:#ec6a5e} .term-bar .lamp.y{background:#f4bf4f} .term-bar .lamp.g{background:#61c554}
-  .term-bar .cmd{margin-left:.6rem; color:var(--term-dim); font-size:.8rem; font-family:monospace}
-  pre.trace{margin:0; padding:1rem 1.1rem; overflow-x:auto; color:var(--term-fg);
-    font-size:.82rem; line-height:1.7}
+  .term-bar .cmd{margin-left:.6rem; color:var(--term-dim); font-size:.79rem; font-family:monospace}
+  pre.trace{margin:0; padding:1.05rem 1.15rem; overflow-x:auto; color:var(--term-fg); font-size:.82rem; line-height:1.72}
   pre.trace .step{color:#8ab4f8; font-weight:700}
   pre.trace .why{color:#7fd6c2}
   pre.trace .tool{color:#f4bf4f}
   pre.trace .res{color:var(--term-dim)}
 
-  pre.code{background:var(--code-bg); border:1px solid var(--border); border-radius:10px;
-    padding:.9rem 1.1rem; overflow-x:auto; font-size:.85rem; color:var(--code-fg); margin:1rem 0}
+  pre.code{background:var(--code-bg); border:1px solid var(--border); border-radius:11px;
+    padding:.9rem 1.1rem; overflow-x:auto; font-size:.85rem; color:var(--code-fg); margin:1.1rem 0}
 
   footer{border-top:1px solid var(--border); margin-top:3rem}
-  .foot-inner{max-width:1080px; margin:0 auto; padding:1.8rem 1.25rem; color:var(--muted); font-size:.85rem;
+  .foot-inner{max-width:1100px; margin:0 auto; padding:2rem 1.5rem; color:var(--muted); font-size:.84rem;
     display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:center}
-  .foot-inner .sep{opacity:.5}
-  .disclaimer{font-size:.82rem; color:var(--muted); background:var(--code-bg);
-    border:1px solid var(--border); border-radius:9px; padding:.8rem 1rem; margin:1.2rem 0}
+  .foot-inner .sep{color:var(--faint)}
+  .disclaimer{font-size:.83rem; color:var(--muted); background:var(--code-bg);
+    border:1px solid var(--border); border-radius:11px; padding:.85rem 1.05rem; margin:1.3rem 0; max-width:44em}
 
   @media (max-width:860px){
-    .layout{grid-template-columns:1fr; gap:1rem; padding-top:1.5rem}
+    .layout{grid-template-columns:1fr; gap:1rem; padding:1.75rem 1.25rem 4rem}
     aside.toc{display:none}
     .cols{grid-template-columns:1fr}
-    h1{font-size:1.7rem}
   }
 </style>
 </head>
@@ -228,7 +236,8 @@
     </section>
 
     <section id="about">
-      <h2>2. このリポジトリについて</h2>
+      <div class="kicker">02</div>
+      <h2>このリポジトリについて</h2>
       <p>
         このリポジトリは、その仕組みを<strong>できるだけ小さなコードで実装したサンプル</strong>です。
         題材として「渡されたディレクトリのコードをセキュリティ診断して、日本語のレポート
@@ -246,7 +255,8 @@
     </section>
 
     <section id="loop">
-      <h2>3. エージェントの動き</h2>
+      <div class="kicker">03</div>
+      <h2>エージェントの動き</h2>
       <p>
         やっていることは、次のループを終わりまで繰り返すだけです。
         工程をコードで決め打ちしていないので、<strong>何をどの順でやるかはAIが毎ターン選びます</strong>。
@@ -269,7 +279,8 @@
     </section>
 
     <section id="boundary">
-      <h2>4. AIが決める / プログラムが守る</h2>
+      <div class="kicker">04</div>
+      <h2>AIが決める / プログラムが守る</h2>
       <p>
         このサンプルでいちばん見てほしいのは、<strong>役割の分け方</strong>です。
         「何をするか」はAIに任せますが、「危ないことをさせない」のはプログラム側が必ず握ります。
@@ -303,7 +314,8 @@
     </section>
 
     <section id="tools">
-      <h2>5. ツール</h2>
+      <div class="kicker">05</div>
+      <h2>ツール</h2>
       <p>
         AIが使える道具は5つです。それぞれ「AIに見せる説明」と「実際に動くPythonコード」をペアで持ちます。
         <strong>AIが渡してくる引数はそのまま信じず、Python側で必ずチェック</strong>します。
@@ -323,7 +335,8 @@
     </section>
 
     <section id="safety">
-      <h2>6. 安全のしくみ</h2>
+      <div class="kicker">06</div>
+      <h2>安全のしくみ</h2>
       <p>安全のための制御は、AIへのお願いではなく、プログラムのコードで機械的に行います。</p>
       <div class="grid">
         <div class="card"><h3>フォルダの外に出さない</h3><p>パスを正しく解決し、対象フォルダの外へのアクセスは拒否する。</p></div>
@@ -336,7 +349,8 @@
     </section>
 
     <section id="trace">
-      <h2>7. 実行の様子</h2>
+      <div class="kicker">07</div>
+      <h2>実行の様子</h2>
       <p>
         <code>--verbose</code> を付けて実行すると、各ステップの
         <strong>理由 → ツール → 結果</strong> が流れます（付属の脆弱サンプルに対する例。秘密情報は伏せ字）。
@@ -375,7 +389,8 @@
     </section>
 
     <section id="usage">
-      <h2>8. 使い方</h2>
+      <div class="kicker">08</div>
+      <h2>使い方</h2>
       <p>詳しい手順は README を参照してください。基本の実行はこれだけです。</p>
       <pre class="code"><code>python agent.py examples/vulnerable_app --verbose</code></pre>
       <p>
@@ -389,11 +404,11 @@
       </div>
 
       <div class="grid">
-        <a class="card" href="https://github.com/shinya-shibasaki/ai-agent-sample" style="text-decoration:none">
+        <a class="card" href="https://github.com/shinya-shibasaki/ai-agent-sample">
           <h3>リポジトリ →</h3><p>ソースコード一式（GitHub）</p></a>
-        <a class="card" href="https://github.com/shinya-shibasaki/ai-agent-sample/blob/main/README.md" style="text-decoration:none">
+        <a class="card" href="https://github.com/shinya-shibasaki/ai-agent-sample/blob/main/README.md">
           <h3>README →</h3><p>セットアップ・実行・テスト手順</p></a>
-        <a class="card" href="https://github.com/shinya-shibasaki/ai-agent-sample/blob/main/ai-agent-sample-spec-v2.md" style="text-decoration:none">
+        <a class="card" href="https://github.com/shinya-shibasaki/ai-agent-sample/blob/main/ai-agent-sample-spec-v2.md">
           <h3>仕様書 →</h3><p>設計の背景・意図</p></a>
       </div>
     </section>
@@ -413,17 +428,37 @@
 <script>
   (function(){
     var root = document.documentElement;
+
+    // テーマ切り替え
     var btn = document.getElementById('themeBtn');
-    var saved = null;
-    try { saved = localStorage.getItem('theme'); } catch(e){}
-    if (saved === 'dark' || saved === 'light') root.setAttribute('data-theme', saved);
+    try { var saved = localStorage.getItem('theme');
+      if (saved === 'dark' || saved === 'light') root.setAttribute('data-theme', saved);
+    } catch(e){}
     btn.addEventListener('click', function(){
-      var isDark = getComputedStyle(root).getPropertyValue('--bg').trim() === '#0f1216'
+      var isDark = getComputedStyle(root).getPropertyValue('--bg').trim() === '#0e1013'
         || root.getAttribute('data-theme') === 'dark';
       var next = isDark ? 'light' : 'dark';
       root.setAttribute('data-theme', next);
       try { localStorage.setItem('theme', next); } catch(e){}
     });
+
+    // 目次のスクロール追従
+    var map = {};
+    document.querySelectorAll('aside.toc a').forEach(function(a){
+      map[a.getAttribute('href').slice(1)] = a;
+    });
+    var sections = document.querySelectorAll('main section[id]');
+    if ('IntersectionObserver' in window){
+      var io = new IntersectionObserver(function(entries){
+        entries.forEach(function(e){
+          if (e.isIntersecting){
+            Object.keys(map).forEach(function(k){ map[k].classList.remove('active'); });
+            if (map[e.target.id]) map[e.target.id].classList.add('active');
+          }
+        });
+      }, { rootMargin:'-45% 0px -50% 0px', threshold:0 });
+      sections.forEach(function(s){ io.observe(s); });
+    }
   })();
 </script>
 </body>
